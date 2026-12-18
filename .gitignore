@@ -68,3 +68,6 @@ Testing/
 .cache/
 
 .vscode/
+
+# binary file
+*.exe
