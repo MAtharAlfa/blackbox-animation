@@ -50,7 +50,7 @@ Vec3 mulMatVec(const Mat3& M, const Vec3& v) {
 Mat3 rotY(double theta) {
     // Apparently it needs double {{}} because std::array is a struct wrapping of C-style array.
     return {{    
-        {std::cos(theta), std::sin(theta)},
+        {std::cos(theta), 0, std::sin(theta)},
         {0, 1, 0},
         {-std::sin(theta), 0, std::cos(theta)}
         }
@@ -103,7 +103,7 @@ int main() {
     double scale_factor = 24, camera_distance = 4;
 
     // rotation_angle in radians
-    for (double rotation_angle = 0;; ++rotation_angle) {
+    for (double rotation_angle = 0;; rotation_angle += 0.05) {
         Mat3 rotation_matrix = mul(rotX(rotation_angle* 0.5), rotY(rotation_angle));
 
         std::vector<std::array<double, 2>> screen_points;
