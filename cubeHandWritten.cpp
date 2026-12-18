@@ -124,6 +124,7 @@ int main() {
         // structured binding takes a pair of value and store them into i and j, C++17 feature.
         for (auto [start_corner, end_corner] : edges)
             for (int step = 0; step <= STEPS_PER_EDGE; ++step) {
+                // omit the cast to double to see the point only on the corners! neat!
                 double fraction = (double)step / STEPS_PER_EDGE;
 
                 int column = (int)(screen_points.at(start_corner).at(0) * (1 - fraction) + screen_points.at(end_corner).at(0) * fraction);
