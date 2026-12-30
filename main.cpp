@@ -72,17 +72,27 @@ Mat3 rotX(double theta) {
     };
 }
 
-int main() {
-    // initializes 8 corners of the cube stored in Vec3
+std::vector<Vec3> initCube() {
     std::vector<Vec3> vectors;
         for (int x: {-1, 1})
             for (int y: {-1,1})
                 for(int z: {-1, 1})
                     vectors.push_back({(double)x, (double)y, (double)z});
+    return vectors;
+}
 
+//unused
+std::vector<Vec3> initPolyhedron() {
+    std::vector<Vec3> vectors;
+        for (int x: {-1, 1})
+            for (int y: {-1,1})
+                for(int z: {0})
+                    vectors.push_back({(double)x, (double)y, (double)z});
+        vectors.push_back({(double)0, (double)0, (double)1});
+    return vectors;
+}
 
-
-    // initialzes 12 edges by seeing how many different coordinates between two vectors.
+std::vector<std::pair<int,int>> initEdges(const std::vector<Vec3>& vectors) {
     // difference of 0 same vector, of 1 the cube's edge (rusuk in id), of 2 an edge between faces of a side, of 3 an edge through the cube.
     std::vector<std::pair<int,int>> edges;
     // a and b are indices from the vectors (0 through 7)
@@ -96,43 +106,71 @@ int main() {
             if (diff == 1) edges.push_back({a, b});
         }
 
+    return edges;
+}
+
+std::vector<std::array<double, 2>> rotateAndProjectTo2D(const Mat3& transformation_matrix, const std::vector<Vec3>& vectors, const int width, const int height, const double scale_factor, const double camera_distance, const double rotation_angle) {
+    std::vector<std::array<double, 2>> screen_points;
+
+    for (const Vec3& vector: vectors) {
+        Vec3 rotated_vector = mulMatVec(transformation_matrix, vector);
+        screen_points.push_back({
+            // These uses projection math
+            (width / 2.0) + ((2 * scale_factor * rotated_vector.at(0)) / (rotated_vector.at(2) + camera_distance)),
+            (height / 2.0) + ((scale_factor * rotated_vector.at(1)) / (rotated_vector.at(2) + camera_distance))
+        });
+    }
+
+    return screen_points;
+}
+
+bool isInsideDisplay(const int column, const int row, const int width, const int height) {
+    return (column >= 0 && column < width && row >= 0 && row < height);
+}
+
+void drawString(const std::vector<std::array<double, 2>>& screen_points, const std::vector<std::pair<int,int>>& edges, const int steps_per_edge, const int width, const int height, std::vector<std::string>& grid) {
+    // structured binding takes a pair of value and store them into i and j, C++17 feature.
+    for (auto [start_corner, end_corner] : edges)
+        for (int step = 0; step <= steps_per_edge; ++step) {
+            // omit the cast to double to see the point only on the corners! neat!
+            double fraction = (double)step / steps_per_edge;
+
+            int column = (int)(screen_points.at(start_corner).at(0) * (1 - fraction) + screen_points.at(end_corner).at(0) * fraction);
+            int row = (int)(screen_points.at(start_corner).at(1) * (1 - fraction) + screen_points.at(end_corner).at(1) * fraction);
+
+            if (isInsideDisplay(column, row, width, height)) grid.at(row).at(column) = '#';
+        }
+}
+
+int main() {
+    // initializes 8 corners of the cube stored in Vec3
+    std::vector<Vec3> vectors = initCube();
+
+    // initialzes 12 edges by seeing how many different coordinates between two vectors.
+    std::vector<std::pair<int,int>> edges = initEdges(vectors);
+
     // 1 unit equals 1 char for these two:
     const int WIDTH = 60, HEIGHT = 30;
-
-
-    double scale_factor = 24, camera_distance = 4;
+    const double scale_factor = 24, camera_distance = 4;
 
     // rotation_angle in radians
     for (double rotation_angle = 0;; rotation_angle += 0.05) {
-        Mat3 rotation_matrix = mul(rotX(rotation_angle* 0.5), rotY(rotation_angle));
+        // composition of rotation respect to x axis and rotation respect to y axis
+        Mat3 composition_matrix = mul(rotX(rotation_angle), rotY(rotation_angle));
 
-        std::vector<std::array<double, 2>> screen_points;
-        for (const Vec3& vector: vectors) {
-            Vec3 rotated_vector = mulMatVec(rotation_matrix, vector);
-            screen_points.push_back({
-                // These uses projection math
-                (WIDTH / 2.0) + ((2 * scale_factor * rotated_vector.at(0)) / (rotated_vector.at(2) + camera_distance)),
-                (HEIGHT / 2.0) + ((scale_factor * rotated_vector.at(1)) / (rotated_vector.at(2) + camera_distance))
-            });
-        }
+        std::vector<std::array<double, 2>> screen_points = rotateAndProjectTo2D(composition_matrix, vectors, WIDTH, HEIGHT, scale_factor, camera_distance, rotation_angle);
 
         // More steps, more clearer
         const int STEPS_PER_EDGE = 60;
 
+        //ansi escape code to clear the entire screen
         std::cout << "\033[2J";
+
         std::vector<std::string> grid(HEIGHT, std::string(WIDTH, ' '));
         // structured binding takes a pair of value and store them into i and j, C++17 feature.
-        for (auto [start_corner, end_corner] : edges)
-            for (int step = 0; step <= STEPS_PER_EDGE; ++step) {
-                // omit the cast to double to see the point only on the corners! neat!
-                double fraction = (double)step / STEPS_PER_EDGE;
-
-                int column = (int)(screen_points.at(start_corner).at(0) * (1 - fraction) + screen_points.at(end_corner).at(0) * fraction);
-                int row = (int)(screen_points.at(start_corner).at(1) * (1 - fraction) + screen_points.at(end_corner).at(1) * fraction);
-
-                if (column >= 0 && column < WIDTH && row >= 0 && row < HEIGHT) grid.at(row).at(column) = '#';
-            }
-
+        drawString(screen_points, edges, STEPS_PER_EDGE, WIDTH, HEIGHT, grid);
+        
+        // ansi escape code to move the cursor to the top left of the terminal
         std::cout << "\033[H";
         for (const auto& row : grid) std::cout << row << '\n';
         std::cout << std::flush;
